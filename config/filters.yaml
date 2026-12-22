@@ -1,0 +1,199 @@
+# Candidate-calibrated filtering policy.
+# Candidate: 2nd-year CS & Physics undergrad, Toronto. Canadian citizen (eligible for Canadian
+# CGP / security screening), NOT a US citizen. Target: Summer 2027 (May 2027 start; 4/8/12/16 months).
+#
+# All `*_patterns` entries are case-insensitive Python regexes, matched against the title
+# (and department / structured fields where noted). Accented characters are folded first
+# (e.g. "Montréal" -> "montreal", "Stagiaire" stays "stagiaire").
+
+# Drop anything posted more than this many days ago. CLI: --max-age-days N
+max_age_days: 30
+# Company-direct ATS boards only list OPEN roles, and big companies publish Summer intern postings
+# months early (e.g. Stripe's Toronto SWE intern role has been live since August). A 30-day window
+# would silently hide those, so watchlist postings get a longer window. Set to null to use
+# max_age_days for everything (the CLI flag --max-age-days does not change this value).
+watchlist_max_age_days: 150
+
+# ---------------------------------------------------------------- terms
+terms:
+  accept: ["Summer 2027"]            # also matched via "May 2027" / "June 2027" start dates
+  # If a posting names terms and none of them is accepted, it's dropped (e.g. Winter 2027 only,
+  # Fall 2026, Summer 2026). Postings with NO term information are kept if recent enough.
+  wrong_years_in_title: [2025, 2026] # "2026 Intern" with no 2027 mention -> dropped
+  target_year: 2027
+  # Repos that declare a bare season (vanshb03 "season: Summer") use the source's season_year.
+  unspecified_label: ""              # work_term value when no term was detected
+
+# ---------------------------------------------------------------- location
+location:
+  include_us: false                  # true -> also keep US on-site + US-remote roles
+  keep_remote_north_america: true    # "Remote - North America"
+  keep_unqualified_remote: false     # bare "Remote" (usually US-remote); per-company home_country overrides
+  keep_unknown_location_watchlist: true   # watchlist postings with an empty / "3 Locations" field
+  # Waterloo / Kitchener are intentionally KEPT; the sheet tags them itself.
+
+# ---------------------------------------------------------------- intern signal
+# Required for watchlist (company-direct) postings; GitHub internship repos are assumed intern.
+intern_patterns:
+  - '\bintern(s|ship|ships)?\b'
+  - '\bco-?op\b'
+  - '\bstudent\b'
+  - '\bsummer\s*(20)?27\b'
+  - '\buniversity\b'
+  - '\bundergrad(uate)?\b'
+  - '\bpey\b'                        # U of T Professional Experience Year
+  - '\bstagiaire\b'
+  - '\bstage\b'
+  - '\bwork[- ]term\b'
+  - '\bplacement\b'
+  - '\bapprentice(ship)?\b'
+intern_employment_types: ["intern", "internship", "co-op", "coop", "student", "temporary - intern"]
+
+# ---------------------------------------------------------------- hard drops
+# Matched against the title only. (Repo "Closed" apply-cells and active:false are handled by the
+# source parsers; a bare '\bclosed\b' here would wrongly drop e.g. "Closed-Loop Controls Intern".)
+closed_markers: ['🔒']
+
+us_citizenship_patterns:             # always drop (title + description + structured fields)
+  - 'u\.?s\.? citizenship (is )?(required|only|is a requirement)'
+  - 'must (be|hold) (a )?(u\.?s\.?|united states) citizen'
+  - 'requires? (u\.?s\.?|united states) citizenship'
+  - '\bu\.?s\.? citizens? only\b'
+  - '\bus citizen\b'
+  - 'u\.s\. citizenship is required'
+# Export-control wording: dropped for US roles. Canadian roles at space/defence firms often cite
+# ITAR next to the Controlled Goods Program (which a Canadian citizen can clear), so those are KEPT
+# with "Mentions ITAR; check eligibility" added to the notes.
+us_export_control_patterns:
+  - '\bitar\b'
+  - '\bu\.?s\.? persons?\b'
+  - '\bexport[- ]controlled\b.{0,60}\bu\.?s\.?\b'
+us_clearance_patterns:               # dropped only when the role is in the US (and not in Canada)
+  - '\bsecret clearance\b'
+  - '\b(top secret|ts/sci|ts-sci)\b'
+  - '\bactive (security )?clearance\b'
+  - '\bsecurity clearance\b'
+  - '\bdod clearance\b'
+
+advanced_degree_title_patterns:
+  - '\bph\.?\s?d\b'
+  - '\bmba\b'
+  - "\\bmaster'?s\\b"
+  - '\bm\.?sc\b'
+  - '\bgraduate (student|intern|research)'
+  - '\bgrad student\b'
+  - '\bpost-?doc'
+  - '\bdoctoral\b'
+advanced_degree_description_patterns:
+  - '(only|exclusively) (open to|for|available to) (current )?(master|ph\.?d|graduate|doctoral)'
+  - 'must be (currently )?(enrolled|pursuing)( in)?( a)? (master|ph\.?d|doctoral|graduate)(?![^.]{0,60}\b(or|and)\s+(an?\s+)?(undergrad|bachelor))'
+  - 'graduate students only'
+# Structured `degrees` field (SimplifyJobs): drop when non-empty and none of these present.
+undergrad_degree_values: ["Bachelor's", "Bachelors", "Associate's", "High School"]
+
+# Non-technical departments (title + department/team). A title matching `technical_rescue_patterns`
+# overrides this (e.g. "Software Engineer Intern - Finance Platform", "Quant Developer", "Robotics
+# Mechanical Engineering Co-op").
+non_technical_patterns:
+  - '\baccount(ing|ant)\b'
+  - '\b(finance|financial)\b'
+  - '\binvestment banking\b'
+  - '\b(audit|auditor|assurance|tax)\b'
+  - '\bactuar(y|ial)\b'
+  - '\bwealth management\b'
+  - '\b(hr|human resources|people (ops|operations|partner|team))\b'
+  - '\b(recruit(ing|er|ment)?|talent acquisition|talent)\b'
+  - '\bmarketing\b'
+  - '\bsales\b'
+  - '\bbusiness development\b'
+  - '\baccount (executive|manager)\b'
+  - '\b(legal|counsel|paralegal|law clerk|compliance)\b'
+  - '\b(communications|public relations|pr|social media|content (writer|creator))\b'
+  - '\b(supply chain|procurement|purchasing|logistics|sourcing|buyer)\b'
+  - '\bgraphic design(er)?\b'
+  - '\bproduct design(er)?\b|\bui/ux\b|\bux/ui\b|\bux design(er)?\b|\bui design(er)?\b'
+  - '\bux research(er)?\b'
+  - '\b(clinical|nursing|nurse|pharmacy|pharmacist|medical assistant)\b'
+  - '\bcivil engineer(ing)?\b'
+  - '\bchemical engineer(ing)?\b'
+  - '\benvironmental\b'
+  - '\bmechanical engineer(ing)?\b'
+  - '\b(customer success|customer support|call center|retail)\b'
+  - '\b(event|events) (coordinator|planner|manager)\b'
+  - '\bconstruction\b'
+# Department values that describe the hiring PROGRAM rather than the team; ignored by the check above.
+department_ignore_patterns:
+  - '(early|campus|university|student|emerging|new grad|intern(ship)?) (talent|recruit\w*|program|careers)'
+  - '\btalent acquisition\b'
+  - '^\s*(internships?|co-?op program|students?)\s*$'
+technical_rescue_patterns:
+  - '\bsoftware\b'
+  - '\bdevelop(er|ment engineer)\b'
+  - '\bprogramm(er|ing)\b'
+  - '\bdata (engineer|scien|platform|infrastructure)'
+  - '\bmachine learning\b|\bml\b|\bai\b|\bartificial intelligence\b'
+  - '\bcomputer vision\b|\bperception\b'
+  - '\brobot'
+  - '\bmechatronic'
+  - '\baerospace\b|\bavionics\b|\bflight software\b'
+  - '\bembedded\b|\bfirmware\b'
+  - '\bquant'
+  - '\bback-?end\b|\bfull[- ]?stack\b'
+  - '\bdevops\b|\bcloud\b|\binfrastructure\b|\bsre\b'
+  - '\bsdet\b|\bqa\b|\btest automation\b'
+  - '\bcyber|\bsecurity engineer|\bsecurity analyst'
+  - 'c\+\+|\bpython\b|\bros2?\b'
+  - '\bautonom'
+  - '\bspace(craft)?\b|\bsatellite|\bgnc\b|\brf\b|\bphotonic|\bfpga\b|\basic\b'
+
+# ---------------------------------------------------------------- lanes
+# Lane is chosen by the number of matching patterns (title + department). For GitHub sources a
+# lane match is REQUIRED; for watchlist companies it's informational (falls back to "Watchlist").
+lanes:
+  Robotics_CPP:
+    - '\brobot'
+    - '\bautonom'
+    - '\bembedded\b'
+    - '\bfirmware\b'
+    - '\bsimulat'
+    - '\bperception\b'
+    - '\bcontrols?\b(?! (analyst|specialist|tower))'
+    - '\baerospace\b|\bavionics\b|\bflight\b|\bgnc\b|\bguidance\b|\bspace(craft)?\b|\bsatellite\b'
+    - 'c\+\+'
+    - '\bros2?\b'
+    - '\bsystems? (software|engineer|integration|design)\b|\bembedded systems\b'
+    - '\bvalidation\b|\bverification\b|\bv&v\b|\bhil\b|\bhardware[- ]in[- ]the[- ]loop\b'
+    - '\bmechatronic'
+    - '\bdrone|\buav\b|\blidar\b|\bslam\b|\bmotion planning\b|\bsensor fusion\b|\breal[- ]time\b'
+  ML_CV:
+    - '\bcomputer vision\b|\bcv\b|\b3d vision\b|\bvision\b|\bimaging\b'
+    - '\bmachine learning\b|\bml\b|\bmlops\b'
+    - '\bai\b|\bartificial intelligence\b|\bapplied ai\b|\bgen ?ai\b|\bllm'
+    - '\bdeep learning\b|\breinforcement learning\b|\bneural\b|\bnlp\b'
+    - '\bdata scien'
+    - '\bquant(itative)?\b'
+    - '\bmodell?ing\b'
+    - '\bsafety\b'
+    - '\bresearch (engineer|scientist|intern|co-?op)'
+  Backend_Data:
+    - '\bsoftware\b|\bswe\b|\bsde\b'
+    - '\bdevelop(er|ment)\b|\bprogramm(er|ing)\b'
+    - '\bback-?end\b|\bfull[- ]?stack\b|\bfront-?end\b|\bweb\b|\bmobile\b|\bios\b|\bandroid\b'
+    - '\bdata (engineer|platform|analy|warehouse|pipeline)|\betl\b|\bsql\b|\bdbt\b|\banalytics engineer'
+    - '\binfrastructure\b|\bcloud\b|\bdevops\b|\bsre\b|\bsite reliability\b|\bplatform\b'
+    - '\bsdet\b|\bqa\b|\bquality assurance\b|\b(software )?test(ing|er)?\b|\bautomation\b'
+    - '\bcyber|\b(information |it )?security\b|\bit\b|\binformation technology\b|\bnetwork'
+    - '\bcomputer science\b|\bcomputer engineering\b|\btechnology\b|\btech\b'
+# Fallback lane from a repo's structured category when the title matches no lane pattern
+# (e.g. Huawei "Engineer Intern - GPU Performance" in Simplify's Software category). Simplify's
+# "AI/ML/Data" bucket also contains business/data-entry analyst roles, so it requires an
+# engineering-ish title word.
+category_lanes:
+  Software: Backend_Data
+  Software Engineering: Backend_Data
+  AI/ML/Data:
+    lane: ML_CV
+    title_requires: '\b(engineer|engineering|developer|scien|research|programmer)'
+  "Data Science, AI & Machine Learning":
+    lane: ML_CV
+    title_requires: '\b(engineer|engineering|developer|scien|research|programmer)'

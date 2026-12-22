@@ -1,0 +1,42 @@
+# GitHub internship repositories (all verified reachable on 2026-12-21).
+#
+# type: simplify_json -> SimplifyJobs-style .github/scripts/listings.json (structured; preferred)
+# type: markdown      -> README tables (pipe or HTML), parsed by header names
+#
+# id_prefix is part of every external_id from that source. Don't rename `key` (or a watchlist
+# company `name`) after jobs were delivered: expiration tracking is keyed on it, so already-sent rows
+# from the old key would never be expired. Set enabled: false to pause a source.
+github:
+  - key: simplify_summer2027
+    type: simplify_json
+    repo: SimplifyJobs/Summer2027-Internships
+    id_prefix: simplify
+    url: https://raw.githubusercontent.com/SimplifyJobs/Summer2027-Internships/dev/.github/scripts/listings.json
+    season_year: 2027
+
+  - key: vanshb03_summer2027
+    type: simplify_json
+    repo: vanshb03/Summer2027-Internships
+    id_prefix: vansh
+    url: https://raw.githubusercontent.com/vanshb03/Summer2027-Internships/dev/.github/scripts/listings.json
+    season_year: 2027
+
+  - key: canadian_tech_2027
+    type: markdown
+    repo: negarprh/Canadian-Tech-Internships-2027
+    id_prefix: catech
+    url: https://raw.githubusercontent.com/negarprh/Canadian-Tech-Internships-2027/main/README.md
+
+  - key: speedyapply_swe_2027
+    type: markdown
+    repo: speedyapply/2027-SWE-College-Jobs
+    id_prefix: speedyswe
+    url: https://raw.githubusercontent.com/speedyapply/2027-SWE-College-Jobs/main/README.md
+
+  - key: speedyapply_ai_2027
+    type: markdown
+    repo: speedyapply/2027-AI-College-Jobs
+    id_prefix: speedyai
+    url: https://raw.githubusercontent.com/speedyapply/2027-AI-College-Jobs/main/README.md
+
+  # The SimplifyJobs README is generated from the listings.json above, so it isn't parsed separately.

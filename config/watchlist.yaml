@@ -1,0 +1,156 @@
+# Direct company watchlist. Every board below was verified to respond on 2026-12-21;
+# run `python -m harvester check-watchlist` after editing to confirm tokens and preview matches.
+#
+# Watchlist postings use the LOOSER filter: any intern / co-op / student / university / Summer 2027
+# title qualifies (no lane match needed), still excluding non-technical departments, US-citizen /
+# advanced-degree-only roles, wrong terms, stale postings and non-Canadian locations.
+#
+# Per-company keys:
+#   name           (required) shown in the sheet's Company column
+#   ats            greenhouse | lever | ashby | smartrecruiters | workday | bamboohr | html
+#   token          board token / company id (greenhouse, lever, ashby, smartrecruiters, bamboohr)
+#   host/tenant/site   workday: https://{host}/wday/cxs/{tenant}/{site}/jobs
+#   search_terms   workday search phrases (default [intern, co-op, student])
+#   facets         workday appliedFacets, e.g. {locationCountry: ["<id>"]} (copy from browser devtools)
+#   url            html: careers page URL
+#   link_pattern   html: regex a job link's URL must match (e.g. '/careers/|/jobs/')
+#   title_pattern  html: regex replacing the default intern-signal match for link text
+#   selector       html: CSS selector scoping the page region to watch
+#   notify_on_change  html: emit one "[Careers page updated]" row when the text changes but no links match
+#   default_location  location to assume when the board/page doesn't say
+#   home_country: CA  treat bare "Remote" / unknown locations as Canadian for this company
+#   allow_us: true    keep this company's US roles even though filters.yaml has include_us: false
+#   region: eu        lever EU instance
+#   max_details / max_pages   API budget caps
+#   enabled: false    pause an entry
+
+defaults:
+  enabled: true
+
+companies:
+  # ---------------------------------------------------------------- Robotics / autonomy / space
+  - name: Waabi
+    ats: lever
+    token: waabi
+  - name: Kepler Communications
+    ats: lever
+    token: kepler
+    home_country: CA
+  - name: Zoox
+    ats: lever
+    token: zoox
+  - name: Skydio
+    ats: ashby
+    token: skydio
+  - name: Figure AI
+    ats: greenhouse
+    token: figureai
+  - name: Nuro
+    ats: greenhouse
+    token: nuro
+  - name: Waymo
+    ats: greenhouse
+    token: waymo
+
+  # ---------------------------------------------------------------- Chips / hardware-software
+  - name: Tenstorrent
+    ats: greenhouse
+    token: tenstorrent
+  - name: Lightmatter
+    ats: greenhouse
+    token: lightmatter
+  - name: NVIDIA
+    ats: workday
+    host: nvidia.wd5.myworkdayjobs.com
+    tenant: nvidia
+    site: NVIDIAExternalCareerSite
+    search_terms: ["intern canada", "intern toronto", "co-op"]
+    max_pages: 8
+  - name: Ciena
+    ats: workday
+    host: ciena.wd5.myworkdayjobs.com
+    tenant: ciena
+    site: Careers
+  - name: Intel
+    ats: workday
+    host: intel.wd1.myworkdayjobs.com
+    tenant: intel
+    site: External
+    search_terms: ["intern canada", "co-op"]
+    max_pages: 6
+
+  # ---------------------------------------------------------------- ML / AI
+  - name: Cohere
+    ats: ashby
+    token: cohere
+    home_country: CA
+  - name: Borealis AI
+    ats: greenhouse
+    token: borealisai
+    home_country: CA
+  - name: Ada
+    ats: greenhouse
+    token: ada18
+    home_country: CA
+
+  # ---------------------------------------------------------------- Backend / data / SWE (Canada)
+  - name: Wealthsimple
+    ats: ashby
+    token: wealthsimple
+    home_country: CA
+  - name: 1Password
+    ats: ashby
+    token: 1password
+  - name: Geotab
+    ats: greenhouse
+    token: geotab
+  - name: Faire
+    ats: greenhouse
+    token: faire
+  - name: Wattpad
+    ats: lever
+    token: wattpad
+  - name: Mirego
+    ats: lever
+    token: mirego
+    home_country: CA
+  - name: Stripe
+    ats: greenhouse
+    token: stripe
+  - name: Databricks
+    ats: greenhouse
+    token: databricks
+  - name: Palantir
+    ats: lever
+    token: palantir
+  - name: Ubisoft
+    ats: smartrecruiters
+    token: Ubisoft2
+  - name: RBC
+    ats: workday
+    host: rbc.wd3.myworkdayjobs.com
+    tenant: rbc
+    site: RBCGLOBAL1
+  - name: TD Bank
+    ats: workday
+    host: td.wd3.myworkdayjobs.com
+    tenant: td
+    site: TD_Bank_Careers
+
+  # ---------------------------------------------------------------- Small companies (non-standard ATS)
+  - name: SideFX
+    ats: bamboohr          # careers page embeds BambooHR via JS; the JSON feed is the reliable source
+    token: sidefx
+    home_country: CA
+  - name: Amii
+    ats: bamboohr
+    token: amii
+    home_country: CA
+
+  # Example plain-HTML watcher (server-rendered careers page). Uncomment and adapt:
+  # - name: Example Robotics
+  #   ats: html
+  #   url: https://example.com/careers
+  #   link_pattern: '/careers/|/jobs/'
+  #   default_location: Toronto, ON, Canada
+  #   notify_on_change: true

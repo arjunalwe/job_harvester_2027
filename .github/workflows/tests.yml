@@ -1,0 +1,24 @@
+name: Tests
+
+on:
+  push:
+    paths-ignore: ["state/**"]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+      - run: pip install -r requirements.txt
+      - run: python -m pytest
+      - name: Validate config
+        run: python -c "from harvester.config import load_config; c = load_config(); print(len(c.github_sources), 'github sources,', len(c.watchlist), 'watchlist companies')"

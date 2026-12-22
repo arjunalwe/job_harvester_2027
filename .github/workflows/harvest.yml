@@ -1,0 +1,95 @@
+name: Harvest jobs
+
+on:
+  schedule:
+    # Every 6 hours (offset from :00 to avoid GitHub's top-of-hour scheduling congestion).
+    - cron: "17 */6 * * *"
+  workflow_dispatch:
+    inputs:
+      max_age_days:
+        description: "Drop postings older than N days (blank = filters.yaml default)"
+        required: false
+        default: ""
+      dry_run:
+        description: "Dry run (no webhook POST, no state commit)"
+        type: boolean
+        default: false
+      no_expire:
+        description: "Skip the expiration sync"
+        type: boolean
+        default: false
+      bootstrap:
+        description: "Seed state with current matches WITHOUT sending them"
+        type: boolean
+        default: false
+
+permissions:
+  contents: write   # commit state/seen.json back to the repo
+
+concurrency:
+  group: harvest      # never run two harvests at once (state file + sheet consistency)
+  cancel-in-progress: false
+
+jobs:
+  harvest:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # A run that waited in the concurrency queue must start from the LATEST state/seen.json
+          # (the triggering SHA predates the previous run's state commit).
+          ref: ${{ github.ref_name }}
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+
+      - name: Install
+        run: pip install -r requirements.txt
+
+      - name: Harvest
+        id: harvest
+        env:
+          WEBHOOK_URL: ${{ secrets.WEBHOOK_URL }}
+          WEBHOOK_SECRET: ${{ secrets.WEBHOOK_SECRET }}
+          MAX_AGE_DAYS: ${{ inputs.max_age_days }}
+          DRY_RUN: ${{ inputs.dry_run }}
+          NO_EXPIRE: ${{ inputs.no_expire }}
+          BOOTSTRAP: ${{ inputs.bootstrap }}
+        run: |
+          args=(run --report out/decisions.json)
+          [[ -n "$MAX_AGE_DAYS" ]] && args+=(--max-age-days "$MAX_AGE_DAYS")
+          [[ "$DRY_RUN" == "true" ]] && args+=(--dry-run)
+          [[ "$NO_EXPIRE" == "true" ]] && args+=(--no-expire)
+          [[ "$BOOTSTRAP" == "true" ]] && args+=(--bootstrap)
+          python -m harvester "${args[@]}"
+
+      - name: Commit state
+        # Run even if delivery partially failed: state only records batches the sheet confirmed.
+        if: always() && inputs.dry_run != true && hashFiles('state/seen.json') != ''
+        run: |
+          git config user.name "job-harvester[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add state/seen.json
+          if git diff --cached --quiet; then
+            echo "state unchanged"
+            exit 0
+          fi
+          git commit -m "chore(state): harvest $(date -u +'%Y-%m-%dT%H:%MZ')"
+          for i in 1 2 3; do
+            git pull --rebase --autostash && git push && exit 0
+            sleep $((i * 5))
+          done
+          echo "::error::failed to push state after 3 attempts"
+          exit 1
+
+      - name: Upload run artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: harvest-${{ github.run_id }}
+          path: out/
+          if-no-files-found: ignore
+          retention-days: 14
