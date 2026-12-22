@@ -167,3 +167,15 @@ def test_review_regressions(policy):
     job = make_job("Software Co-op", watch=True, locations=("Remote",), description="Secret clearance an asset.",
                    company_cfg={"home_country": "CA"})
     assert policy.evaluate(job).keep
+
+
+@pytest.mark.parametrize("watch", [False, True])
+def test_non_intern_tracks(policy, watch):
+    for t in ["Machine Learning Resident", "AI Residency Intern", "ML Fellowship Internship", "AI Resident (Co-op)",
+              "Machine Learning Fellow", "Software Engineer, New Grad", "Software Graduate Program",
+              "Software Apprenticeship", "Research Scientist, Machine Learning",
+              "Research Scientist, International AI"]:         # "International" is not an intern signal
+        assert reason(policy, make_job(t, company="Amii", watch=watch)) == F.NON_INTERN_TRACK, t
+    for t in ["Software Engineering Intern", "ML Research Intern", "Research Scientist Intern, ML",
+              "Research Scientist Co-op, ML", "Software Coop - New Grad Program", "Software Apprenticeship Internship"]:
+        assert policy.evaluate(make_job(t, watch=watch)).keep, t

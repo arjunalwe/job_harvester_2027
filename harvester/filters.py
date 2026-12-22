@@ -16,6 +16,7 @@ from .text import detect_term_length, detect_terms, detect_years, fold, utc_toda
 CLOSED = "closed"
 US_CITIZEN = "us_citizenship"
 ADV_DEGREE = "advanced_degree"
+NON_INTERN_TRACK = "non_intern_track"
 NOT_INTERN = "not_intern"
 NON_TECH = "non_technical"
 NO_LANE = "no_lane_match"
@@ -67,6 +68,9 @@ class FilterPolicy:
         self.intern = _compile(cfg.get("intern_patterns"))
         self.intern_types = {t.lower() for t in cfg.get("intern_employment_types", [])}
         self.closed = _compile(cfg.get("closed_markers"))
+        self.track_always = _compile(cfg.get("non_intern_track_patterns"))
+        self.track_unless_intern = _compile(cfg.get("non_intern_track_unless_intern_patterns"))
+        self.intern_title = _compile(cfg.get("intern_title_patterns"))
         self.us_citizen = _compile(cfg.get("us_citizenship_patterns"))
         self.us_clearance = _compile(cfg.get("us_clearance_patterns"))
         self.us_export = _compile(cfg.get("us_export_control_patterns"))
@@ -201,6 +205,13 @@ class FilterPolicy:
         if "page_change" in job.flags:  # HTML watcher "page changed" notice for a hand-picked company
             job.lane, job.location = "Watchlist", "; ".join(job.locations)
             return Decision(True, KEPT)
+
+        # 1b. post-grad / non-intern tracks (residencies, fellowships, new grad, ...)
+        track = _any(self.track_always, title_f)
+        if not track and not _any(self.intern_title, title_f):
+            track = _any(self.track_unless_intern, title_f)
+        if track:
+            return Decision(False, NON_INTERN_TRACK, track.group(0))
 
         # 2. US citizenship / ITAR
         if "us_citizen" in job.flags or "u.s. citizenship is required" in structured:

@@ -20,6 +20,7 @@ log = logging.getLogger(__name__)
 BATCH_SIZE = 50
 MAX_RETRIES = 3
 DEFAULT_EXPIRE_ACTION = "mark_expired"
+DUPLICATE_KINDS = ("url", "ext_id", "exact", "fuzzy")   # keys of the script's duplicate_breakdown
 MAX_BISECT_CALLS = 24     # extra POSTs allowed per send() to isolate jobs the script rejects
 # Rejections that are about the request as a whole, not one job: never bisect these.
 _GLOBAL_REJECTION = re.compile(r"secret|auth|unauthori[sz]ed|forbidden|permission|action|quota|disabled", re.I)
@@ -31,6 +32,31 @@ class WebhookError(RuntimeError):
 
 class WebhookRejected(WebhookError):
     """The script answered, deterministically, with ok != true (or a 4xx). Not retried."""
+
+
+def _count(value: Any) -> int:
+    """Counter from a script response; anything missing or malformed counts as 0."""
+    try:
+        return int(value or 0)
+    except (TypeError, ValueError):
+        return 0
+
+
+@dataclass
+class IngestStats:
+    """Row counts the Apps Script reported, summed over every accepted batch."""
+    inserted: int = 0
+    skipped_duplicates: int = 0
+    skipped_invalid: int = 0
+    duplicate_breakdown: dict[str, int] = field(default_factory=lambda: dict.fromkeys(DUPLICATE_KINDS, 0))
+
+    def __str__(self) -> str:
+        text = f"{self.inserted} inserted, {self.skipped_duplicates} skipped_duplicates"
+        if any(self.duplicate_breakdown.values()):
+            text += f" ({', '.join(f'{k}={v}' for k, v in self.duplicate_breakdown.items())})"
+        if self.skipped_invalid:
+            text += f", {self.skipped_invalid} skipped_invalid"
+        return text
 
 
 @dataclass
@@ -48,6 +74,23 @@ class DeliveryReport:
     def ok(self) -> bool:
         """Isolated per-job rejections are reported via `rejected` but don't fail the run."""
         return self.batches_failed == 0
+
+    @property
+    def ingest_stats(self) -> IngestStats | None:
+        """None when no response carried stats (e.g. an older script deployment)."""
+        reported = [r for r in self.responses if "inserted" in r or "skipped_duplicates" in r]
+        if not reported:
+            return None
+        stats = IngestStats()
+        for resp in reported:
+            stats.inserted += _count(resp.get("inserted"))
+            stats.skipped_duplicates += _count(resp.get("skipped_duplicates"))
+            stats.skipped_invalid += _count(resp.get("skipped_invalid"))
+            breakdown = resp.get("duplicate_breakdown")
+            if isinstance(breakdown, dict):
+                for kind in DUPLICATE_KINDS:
+                    stats.duplicate_breakdown[kind] += _count(breakdown.get(kind))
+        return stats
 
 
 class WebhookClient:

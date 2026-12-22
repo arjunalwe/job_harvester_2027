@@ -54,6 +54,21 @@ intern_employment_types: ["intern", "internship", "co-op", "coop", "student", "t
 # source parsers; a bare '\bclosed\b' here would wrongly drop e.g. "Closed-Loop Controls Intern".)
 closed_markers: ['🔒']
 
+# Post-grad / non-intern tracks (title only, all sources).
+non_intern_track_patterns:           # always drop, even if the title also says "intern"
+  - '\bresident\b'
+  - '\bresidency\b'
+  - '\bfellowship\b'
+non_intern_track_unless_intern_patterns:   # drop unless the title matches intern_title_patterns
+  - '\bfellow\b'
+  - '\bnew grad\b'
+  - '\bgraduate program\b'
+  - '\bapprenticeship\b'
+  - '\bresearch scientist\b'
+intern_title_patterns:
+  - '\bintern(s|ship|ships)?\b'
+  - '\bco-?op\b'
+
 us_citizenship_patterns:             # always drop (title + description + structured fields)
   - 'u\.?s\.? citizenship (is )?(required|only|is a requirement)'
   - 'must (be|hold) (a )?(u\.?s\.?|united states) citizen'

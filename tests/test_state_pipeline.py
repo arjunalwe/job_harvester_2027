@@ -240,3 +240,24 @@ def test_unknown_company_is_config_error(opts):
     from harvester.config import ConfigError
     with pytest.raises(ConfigError):
         run(RunOptions(**{**opts.__dict__, "companies": ["Nope Inc"]}), webhook=webhook_for(FakeAppsScript()))
+
+
+def test_ingest_stats_in_cli_log_and_step_summary(opts, tmp_path, monkeypatch, caplog):
+    step = tmp_path / "step.md"
+    monkeypatch.setenv("GITHUB_STEP_SUMMARY", str(step))
+    fake = FakeAppsScript(reply={"ok": True, "inserted": 1, "skipped_duplicates": 1, "skipped_invalid": 0,
+                                 "duplicate_breakdown": {"url": 1, "ext_id": 0, "exact": 0, "fuzzy": 0}})
+    with caplog.at_level("INFO"):
+        run(opts, webhook=webhook_for(fake), prefetched=_results())
+    expected = "2 sent -> 1 inserted, 1 skipped_duplicates (url=1, ext_id=0, exact=0, fuzzy=0)"
+    assert f"Ingest: {expected}" in caplog.text
+    assert f"**Ingest:** {expected}" in step.read_text(encoding="utf-8")
+
+
+def test_state_reset_to_empty_object_loads_fresh(tmp_path):
+    p = tmp_path / "seen.json"
+    p.write_text("{}", encoding="utf-8")
+    st = StateStore.load(p)
+    assert st.is_initial
+    st.save()
+    assert StateStore.load(p).is_initial

@@ -149,6 +149,9 @@ class StateStore:
             return cls(p)
         with p.open(encoding="utf-8") as fh:
             data = json.load(fh)
+        if data == {}:      # manual reset
+            log.info("empty state at %s; starting fresh", p)
+            return cls(p)
         if data.get("version") != STATE_VERSION:
             raise ValueError(f"unsupported state version {data.get('version')} in {p}")
         return cls(p, data)

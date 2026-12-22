@@ -143,3 +143,17 @@ def test_expire_action_override():
 def test_cli_default_expire_action():
     from harvester.cli import build_parser
     assert build_parser().parse_args(["run"]).expire_action == "mark_expired"
+
+
+def test_ingest_stats_summed_over_batches():
+    fake = FakeAppsScript(reply={"ok": True, "inserted": 40, "skipped_duplicates": 9, "skipped_invalid": 1,
+                                 "duplicate_breakdown": {"url": 4, "ext_id": 3, "exact": 2, "fuzzy": 0}})
+    stats = webhook_for(fake).ingest(jobs(100)).ingest_stats
+    assert (stats.inserted, stats.skipped_duplicates, stats.skipped_invalid) == (80, 18, 2)
+    assert stats.duplicate_breakdown == {"url": 8, "ext_id": 6, "exact": 4, "fuzzy": 0}
+
+
+def test_ingest_stats_tolerate_missing_or_malformed_fields():
+    assert webhook_for(FakeAppsScript()).ingest(jobs(1)).ingest_stats is None
+    fake = FakeAppsScript(reply={"ok": True, "inserted": 1, "skipped_invalid": None, "duplicate_breakdown": "n/a"})
+    assert str(webhook_for(fake).ingest(jobs(1)).ingest_stats) == "1 inserted, 0 skipped_duplicates"

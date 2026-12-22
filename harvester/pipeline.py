@@ -236,13 +236,21 @@ def _write_json(path: str, data: Any) -> None:
     p.write_text(json.dumps(data, indent=2, ensure_ascii=False), encoding="utf-8")
 
 
+def format_ingest(report: DeliveryReport) -> str:
+    """e.g. "136 sent -> 110 inserted, 26 skipped_duplicates (url=12, ext_id=8, exact=4, fuzzy=2)"."""
+    text = f"{report.sent} sent"
+    if stats := report.ingest_stats:
+        text += f" -> {stats}"
+    return text + f"; {report.batches_ok} batches ok, {report.failed} failed"
+
+
 def format_summary(summary: RunSummary, policy: FilterPolicy, opts: RunOptions) -> str:
     lines = [f"## Job harvest — {len(summary.new_jobs)} net-new"
              f"{' (dry run)' if opts.dry_run else ''}{' (bootstrap)' if opts.bootstrap else ''}", "",
              f"max_age_days={policy.max_age_days} · include_us={policy.include_us}", ""]
     if summary.ingest:
         r = summary.ingest
-        lines.append(f"**Ingest:** {r.sent} sent in {r.batches_ok} batches, {r.failed} failed"
+        lines.append(f"**Ingest:** {format_ingest(r)}"
                      + (f" — `{r.errors[0][:200]}`" if r.errors else ""))
     if summary.expire:
         r = summary.expire
@@ -270,6 +278,8 @@ def format_summary(summary: RunSummary, policy: FilterPolicy, opts: RunOptions) 
 
 def _write_step_summary(summary: RunSummary, policy: FilterPolicy, opts: RunOptions) -> None:
     text = format_summary(summary, policy, opts)
+    if summary.ingest:
+        log.info("Ingest: %s", format_ingest(summary.ingest))
     if path := os.environ.get("GITHUB_STEP_SUMMARY"):
         with open(path, "a", encoding="utf-8") as fh:
             fh.write(text)
